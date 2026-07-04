@@ -8,6 +8,10 @@ from utils.retriever import (
     create_vector_store,
     get_retriever
 )
+from utils.llm import (
+    get_llm,
+    generate_answer
+)
 
 # ----------------------------
 # Page Configuration
@@ -113,11 +117,14 @@ if st.session_state.retriever:
     if question:
 
         results = st.session_state.retriever.invoke(question)
-
-        st.subheader("📚 Retrieved Chunks")
-
-        for i, doc in enumerate(results):
-
-            with st.expander(f"Result {i+1}"):
-
-                st.write(doc.page_content)
+        
+        llm = get_llm()
+        
+        response = generate_answer(
+            llm,
+            results,
+            question
+        )
+        
+        st.subheader("🤖 Notera")
+        st.write(response.content)
