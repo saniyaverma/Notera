@@ -3,6 +3,15 @@ import streamlit as st
 from utils.file_handler import save_uploaded_file
 from utils.pdf_parser import extract_text
 from utils.text_splitter import split_text
+from utils.embeddings import get_embedding_model
+from utils.retriever import (
+    create_vector_store,
+    get_retriever
+)
+
+# ----------------------------
+# Page Configuration
+# ----------------------------
 
 st.set_page_config(
     page_title="Notera",
@@ -10,33 +19,105 @@ st.set_page_config(
     layout="wide"
 )
 
+# ----------------------------
+# Session State
+# ----------------------------
+
+if "retriever" not in st.session_state:
+    st.session_state.retriever = None
+
+# ----------------------------
+# Header
+# ----------------------------
+
 st.title("📚 Notera")
 st.caption("From notes to knowledge. 🚀")
 
 st.divider()
+
+# ----------------------------
+# File Upload
+# ----------------------------
 
 uploaded_file = st.file_uploader(
     "Upload your course material",
     type=["pdf"]
 )
 
-if uploaded_file is not None:
+# ----------------------------
+# Processing Pipeline
+# ----------------------------
 
-    # Save the uploaded PDF
-    file_path = save_uploaded_file(uploaded_file)
+if uploaded_file:
 
-    st.success(f"✅ {uploaded_file.name} uploaded successfully!")
+    with st.spinner("Processing your notes..."):
 
-    st.info(f"📂 File stored successfully.")
+        # Save PDF
+        file_path = save_uploaded_file(uploaded_file)
 
-    # Extract text from the PDF
-    extracted_text = extract_text(file_path)
-    chunks = split_text(extracted_text)
+        # Extract Text
+        extracted_text = extract_text(file_path)
+
+        # Split into Chunks
+        chunks = split_text(extracted_text)
+
+        # Embeddings
+        embedding_model = get_embedding_model()
+
+        # Vector Store
+        vector_store = create_vector_store(
+            chunks,
+            embedding_model
+        )
+
+        # Retriever
+        retriever = get_retriever(vector_store)
+
+        # Save retriever
+        st.session_state.retriever = retriever
+
+    st.success("🎉 Your course material is ready!")
+
+    st.success(f"📄 Text Extracted")
+
+    st.success(f"🧩 {len(chunks)} Chunks Created")
+
+    st.success("🧠 Knowledge Base Created")
 
     st.divider()
 
-    st.subheader("🧩 Text Chunks")
-    st.success(f"Total Chunks Created: {len(chunks)}")
-    for i, chunk in enumerate(chunks[:3]):
-       with st.expander(f"Chunk {i+1}"):
-          st.write(chunk)
+    with st.expander("📄 View Extracted Text"):
+        st.text(extracted_text[:1000])
+
+    with st.expander("🧩 View Sample Chunks"):
+
+        for i, chunk in enumerate(chunks[:3]):
+            st.markdown(f"### Chunk {i+1}")
+            st.write(chunk)
+            st.divider()
+
+# ----------------------------
+# Ask Questions
+# ----------------------------
+
+if st.session_state.retriever:
+
+    st.divider()
+
+    st.header("💬 Ask Notera")
+
+    question = st.text_input(
+        "Ask something from your notes..."
+    )
+
+    if question:
+
+        results = st.session_state.retriever.invoke(question)
+
+        st.subheader("📚 Retrieved Chunks")
+
+        for i, doc in enumerate(results):
+
+            with st.expander(f"Result {i+1}"):
+
+                st.write(doc.page_content)
