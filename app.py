@@ -1,4 +1,5 @@
 import streamlit as st
+import time
 
 from utils.file_handler import save_uploaded_file
 from utils.pdf_parser import extract_text
@@ -57,32 +58,44 @@ if uploaded_file:
     with st.spinner("Processing your notes..."):
 
         # Save PDF
+        start = time.perf_counter()
         file_path = save_uploaded_file(uploaded_file)
+        print(f"📁 Save PDF: {time.perf_counter() - start:.4f} sec")
 
         # Extract Text
+        start = time.perf_counter()
         extracted_text = extract_text(file_path)
+        print(f"📄 Extract Text: {time.perf_counter() - start:.4f} sec")
 
         # Split into Chunks
+        start = time.perf_counter()
         chunks = split_text(extracted_text)
+        print(f"🧩 Split Text: {time.perf_counter() - start:.4f} sec")
 
-        # Embeddings
+        # Load Embedding Model
+        start = time.perf_counter()
         embedding_model = get_embedding_model()
+        print(f"🧠 Load Embedding Model: {time.perf_counter() - start:.4f} sec")
 
-        # Vector Store
+        # Create Vector Store
+        start = time.perf_counter()
         vector_store = create_vector_store(
             chunks,
             embedding_model
         )
+        print(f"💾 Create Vector Store: {time.perf_counter() - start:.4f} sec")
 
-        # Retriever
+        # Create Retriever
+        start = time.perf_counter()
         retriever = get_retriever(vector_store)
+        print(f"🔍 Create Retriever: {time.perf_counter() - start:.4f} sec")
 
         # Save retriever
         st.session_state.retriever = retriever
 
     st.success("🎉 Your course material is ready!")
 
-    st.success(f"📄 Text Extracted")
+    st.success("📄 Text Extracted")
 
     st.success(f"🧩 {len(chunks)} Chunks Created")
 
@@ -116,15 +129,24 @@ if st.session_state.retriever:
 
     if question:
 
+        # Retrieval
+        start = time.perf_counter()
         results = st.session_state.retriever.invoke(question)
-        
+        print(f"🔎 Retrieval: {time.perf_counter() - start:.4f} sec")
+
+        # Load LLM
+        start = time.perf_counter()
         llm = get_llm()
-        
+        print(f"🤖 Load LLM: {time.perf_counter() - start:.4f} sec")
+
+        # Generate Answer
+        start = time.perf_counter()
         response = generate_answer(
             llm,
             results,
             question
         )
-        
+        print(f"💬 Generate Answer: {time.perf_counter() - start:.4f} sec")
+
         st.subheader("🤖 Notera")
         st.write(response.content)
